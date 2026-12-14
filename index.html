@@ -8,9 +8,12 @@
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #c98b5a; }
       canvas { display: block; }
+      #hud { position: fixed; left: 16px; bottom: 14px; font: 13px/1.4 system-ui, sans-serif;
+             color: #fff3e6; text-shadow: 0 1px 3px #0008; pointer-events: none; }
     </style>
   </head>
   <body>
+    <div id="hud">W A S D: conducir · ratón: girar la cámara</div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -32,6 +32,9 @@ Construir, en una clase de 60 minutos, una simulación en 3D de Perseverance, el
 - [x] Escena base: Vite + Three.js r187 (`npm run dev`, puerto 5173). Plan en `plan.md`.
 - [x] Ambiente: dunas (`src/terrain.js`, `heightAt(x,z)` para apoyar objetos; llanura en el origen para el rover), rocas, cielo caramelo con halo azulado, sol de tarde con sombras suaves, Fobos y Deimos, polvo flotante.
 - [x] `npm run check`: Playwright headless (Chrome si existe; aquí no hay, usa Edge), captura en `check-output/screenshot.png`, lista errores de consola. Ronda 2: 0 errores.
-- [ ] Modelo del rover.
-- [ ] Movimiento.
+- [x] Modelo del rover: GLB oficial de la NASA en `public/models/perseverance.glb` (Draco → decodificador en `public/draco/`). Ya viene en metros: 2,70 × 3,10 × 1,84 m, ruedas r = 0,26 m. `src/rover.js` separa `Wheels_objs` en 6 ruedas para girarlas. Environment map hecho con el cielo para los metales.
+- [x] Movimiento: WASD/flechas, rover se inclina según el terreno, ruedas giran, huellas (`src/tracks.js`), cámara lo sigue y se puede orbitar.
+- Cámaras del rover (en consola y en `window.rover.userData.cameras`): `lens` (SuperCam), `Mastcam_Z_cams`, `NavCams`, `hazcams_front`, `hazcams_rear`, `WATSON`, `Up_Look_Camera`, `Down_Look_Camera`.
+- [x] Ruedas aclaradas (material `aluminum` → aluminio cepillado; suelo del environment map más claro).
+- [x] Choques con rocas: rocas con escala > 0,3 tienen círculo de colisión (`rocks.userData.colliders`); rover = 2 círculos (adelante/atrás), se empuja fuera y rebota. `npm run check` incluye prueba de choque.
 - [ ] Cierre y demostración.

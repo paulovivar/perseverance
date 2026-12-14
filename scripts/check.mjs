@@ -23,6 +23,7 @@ const server = await createServer({ server: { port: 5199, strictPort: false }, l
 await server.listen();
 const url = server.resolvedUrls.local[0];
 const problems = [];
+const logs = [];
 let browser;
 
 try {
@@ -31,6 +32,7 @@ try {
   page.on('console', (m) => {
     // Avisos de rendimiento del driver por leer píxeles para la captura: ruido, se ignoran
     if (m.text().includes('GPU stall due to ReadPixels')) return;
+    if (m.type() === 'log') logs.push(m.text());
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`[${m.type()}] ${m.text()}`);
   });
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`[http ${r.status()}] ${r.url()}`); });
@@ -39,7 +41,44 @@ try {
 
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__sceneReady === true, null, { timeout: 60000 });
-  await page.waitForTimeout(1500);
+  // Prueba de manejo: avanzar y girar un poco para ver movimiento y huellas
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(6000);
+  await page.keyboard.down('KeyA');
+  await page.waitForTimeout(3000);
+  await page.keyboard.up('KeyA');
+  await page.waitForTimeout(3000);
+  await page.keyboard.up('KeyW');
+  const pos = await page.evaluate(() => window.rover?.position.toArray().map((v) => +v.toFixed(2)));
+  const nTracks = await page.evaluate(() => window.tracks?.count);
+  logs.push(`Posición del rover tras la prueba: ${pos} · huellas: ${nTracks}`);
+  // Prueba de choque: poner el rover frente a la roca grande más cercana y acelerar contra ella
+  const setup = await page.evaluate(() => {
+    const r = window.rover, { colliders, state } = r.userData;
+    const rock = colliders.filter((c) => c.r > 0.6)
+      .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+    const gap = 1.2 + rock.r + 0.75 + 0.6; // radio rover + roca + desplazamiento círculo + margen
+    const dir = Math.atan2(rock.x, rock.z); // venir desde el lado del origen
+    r.position.x = rock.x - Math.sin(dir) * gap;
+    r.position.z = rock.z - Math.cos(dir) * gap;
+    state.heading = dir; state.speed = 0;
+    window.__rock = rock;
+    return { rock: [rock.x, rock.z, rock.r].map((v) => +v.toFixed(2)) };
+  });
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(8000);
+  await page.keyboard.up('KeyW');
+  const crash = await page.evaluate(() => {
+    const r = window.rover, rock = window.__rock, h = r.userData.state.heading;
+    const fx = Math.sin(h), fz = Math.cos(h);
+    // Distancia mínima (círculo del rover más cercano) a la roca menos la suma de radios
+    const gaps = r.userData.bodyCircles.map((c) =>
+      Math.hypot(r.position.x + fx * c.off - rock.x, r.position.z + fz * c.off - rock.z) - c.r - rock.r);
+    return Math.min(...gaps);
+  });
+  logs.push(`Choque: roca ${setup.rock} · separación final ${crash.toFixed(3)} m (≥ 0 = no la atraviesa)`);
+  if (crash < -0.05) problems.push(`[check] El rover atravesó la roca (separación ${crash.toFixed(2)} m)`);
+  await page.waitForTimeout(1000);
   await mkdir(OUT, { recursive: true });
   await page.screenshot({ path: `${OUT}/screenshot.png` });
   console.log(`Captura: ${OUT}/screenshot.png`);
@@ -50,6 +89,7 @@ try {
   await server.close();
 }
 
+if (logs.length) console.log(`\nMensajes de la página:\n${logs.join('\n')}`);
 const errors = problems.filter((p) => !p.startsWith('[warning]'));
 console.log(problems.length ? `\nConsola:\n${problems.join('\n')}` : '\nConsola limpia.');
 console.log(`\n${errors.length} errores, ${problems.length - errors.length} avisos.`);

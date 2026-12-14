@@ -19,6 +19,8 @@ function rockGeometry(seed) {
 
 export function createRocks() {
   const group = new THREE.Group();
+  // Círculos de colisión (en el plano XZ) de las rocas grandes; las piedras chicas se pisan
+  const colliders = [];
   const rand = rng(42);
   const mat = new THREE.MeshStandardMaterial({ color: 0x8a4a30, roughness: 0.9, flatShading: true });
   const dummy = new THREE.Object3D();
@@ -37,10 +39,12 @@ export function createRocks() {
       dummy.position.set(x, heightAt(x, z) - s * 0.15, z);
       dummy.rotation.set(rand() * 0.4, rand() * Math.PI * 2, rand() * 0.4);
       dummy.scale.set(s * (0.8 + rand() * 0.6), s * (0.5 + rand() * 0.5), s * (0.8 + rand() * 0.6));
+      if (s > 0.3) colliders.push({ x, z, r: Math.max(dummy.scale.x, dummy.scale.z) });
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }
     group.add(mesh);
   }
+  group.userData.colliders = colliders;
   return group;
 }
