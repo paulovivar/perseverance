@@ -37,4 +37,7 @@ Construir, en una clase de 60 minutos, una simulación en 3D de Perseverance, el
 - Cámaras del rover (en consola y en `window.rover.userData.cameras`): `lens` (SuperCam), `Mastcam_Z_cams`, `NavCams`, `hazcams_front`, `hazcams_rear`, `WATSON`, `Up_Look_Camera`, `Down_Look_Camera`.
 - [x] Ruedas aclaradas (material `aluminum` → aluminio cepillado; suelo del environment map más claro).
 - [x] Choques con rocas: rocas con escala > 0,3 tienen círculo de colisión (`rocks.userData.colliders`); rover = 2 círculos (adelante/atrás), se empuja fuera y rebota. `npm run check` incluye prueba de choque.
+- [x] Control de misión (`src/mission/`, tecla T): patrón Open MCT (objeto con key/name/units/format + proveedores `request`/`subscribe` en `telemetry.js`). Datos reales: distancia, altura (`elev_geoid`) e inclinación (`tilt`) del JSON MMGIS de la NASA; tiempo de luz calculado con órbitas JPL (`lightTime.js`, validado: aterrizaje 11,4 min). Registros con `dist_total_m = 0` (intermedios) se descartan.
+  - La NASA da 403 a navegadores "HeadlessChrome" → se lee vía proxy de Vite (`vite.config.js`, `/nasa/...`) con User-Agent propio. Solo funciona con `npm run dev`/`check`, no en `vite build` estático.
+  - `npm run check` confirma los 4 valores y que T oculta/muestra.
 - [ ] Cierre y demostración.

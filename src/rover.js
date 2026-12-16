@@ -141,7 +141,7 @@ export async function createRover({ colliders = [] } = {}) {
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
 
-  const state = { speed: 0, heading: Math.PI, wheelAngle: 0 }; // mira hacia -Z (al sol)
+  const state = { speed: 0, heading: Math.PI, wheelAngle: 0, odometer: 0 }; // mira hacia -Z (al sol)
   const fwd = new THREE.Vector3(), left = new THREE.Vector3(), up = new THREE.Vector3();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
   const p = rover.position;
@@ -192,6 +192,7 @@ export async function createRover({ colliders = [] } = {}) {
       p.x += Math.sin(state.heading) * state.speed * dt;
       p.z += Math.cos(state.heading) * state.speed * dt;
       if (collide()) state.speed *= -0.25; // choque: rebote suave
+      state.odometer += Math.abs(state.speed * dt);
       placeOnTerrain(Math.min(1, dt * 8));
       // Ruedas: avance + diferencial al girar
       state.wheelAngle += (state.speed * dt) / wheelRadius;

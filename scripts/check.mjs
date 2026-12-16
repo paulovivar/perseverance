@@ -78,6 +78,31 @@ try {
   });
   logs.push(`Choque: roca ${setup.rock} · separación final ${crash.toFixed(3)} m (≥ 0 = no la atraviesa)`);
   if (crash < -0.05) problems.push(`[check] El rover atravesó la roca (separación ${crash.toFixed(2)} m)`);
+  // Control de misión: los 4 datos reales cargados y la tecla T lo oculta
+  await page.waitForFunction(() => window.mission?.ready === true, null, { timeout: 30000 })
+    .catch(() => problems.push('[check] El control de misión no cargó los 4 datos a tiempo'));
+  const mission = await page.evaluate(() => [...document.querySelectorAll('#mission .mc-card')].map((c) => ({
+    key: c.dataset.key, name: c.querySelector('.mc-name').textContent,
+    value: c.querySelector('.mc-value').textContent, raw: window.mission.values[c.dataset.key],
+  })));
+  logs.push('Control de misión:');
+  for (const m of mission) {
+    logs.push(`  ${Number.isFinite(m.raw) ? '✓' : '✗'} ${m.name}: ${m.value}`);
+    if (!Number.isFinite(m.raw)) problems.push(`[check] Sin valor: ${m.name}`);
+  }
+  if (mission.length !== 4) problems.push(`[check] Se esperaban 4 datos y hay ${mission.length}`);
+  // Espera a que termine la animación (el navegador invisible va lento) y mide dónde quedó
+  const panelOut = () => {
+    const el = document.getElementById('mission');
+    return el.getBoundingClientRect().left >= innerWidth && getComputedStyle(el).opacity === '0';
+  };
+  const waitFor = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 5000 }).then(() => true, () => false);
+  await page.keyboard.press('KeyT');
+  const hiddenAfterT = await waitFor(panelOut);
+  await page.keyboard.press('KeyT');
+  const shownAgain = await waitFor((f) => !new Function(`return (${f})()`)(), panelOut.toString());
+  logs.push(`  Tecla T: ${hiddenAfterT ? 'oculta ✓' : 'NO oculta ✗'} · otra vez T: ${shownAgain ? 'vuelve ✓' : 'NO vuelve ✗'}`);
+  if (!hiddenAfterT || !shownAgain) problems.push('[check] La tecla T no oculta/muestra el control de misión');
   await page.waitForTimeout(1000);
   await mkdir(OUT, { recursive: true });
   await page.screenshot({ path: `${OUT}/screenshot.png` });

@@ -1,0 +1,32 @@
+#mission {
+  position: fixed; top: 12px; right: 12px; bottom: 12px; width: 350px;
+  display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+  padding: 10px 12px; box-sizing: border-box;
+  background: rgba(30, 20, 16, 0.78); backdrop-filter: blur(6px);
+  border: 1px solid rgba(242, 166, 90, 0.35); border-radius: 10px;
+  color: #ffece0; font: 12px/1.35 system-ui, sans-serif;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+#mission.hidden { transform: translateX(110%); opacity: 0; pointer-events: none; }
+.mc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mc-title { font: 700 13px/1 ui-monospace, Consolas, monospace; letter-spacing: 0.12em; color: #f2a65a; }
+.mc-sol { font: 12px ui-monospace, Consolas, monospace; color: rgba(255,236,220,0.75); }
+.mc-sub { color: rgba(255,236,220,0.55); font-size: 11px; margin-top: -4px; }
+.mc-card { background: rgba(255, 236, 220, 0.05); border-radius: 8px; padding: 6px 10px 7px; }
+.mc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.mc-name { font-weight: 600; }
+.mc-live { font: 10px ui-monospace, monospace; color: #8fd18f; letter-spacing: 0.08em; }
+.mc-live::before { content: '● '; animation: mc-blink 1.2s infinite; }
+@keyframes mc-blink { 50% { opacity: 0.2; } }
+.mc-value { font: 600 21px/1.1 system-ui, sans-serif; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.mc-units { font-size: 13px; font-weight: 400; color: rgba(255,236,220,0.7); margin-left: 3px; }
+.mc-provider { font-size: 10px; color: rgba(255,236,220,0.5); }
+.mc-chart { position: relative; height: 40px; margin: 3px 0; }
+.mc-chart canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+.mc-tip { position: absolute; top: -18px; transform: translateX(-50%); white-space: nowrap;
+  background: #2b1d16; border: 1px solid rgba(242,166,90,0.5); border-radius: 4px;
+  padding: 1px 6px; font-size: 11px; opacity: 0; pointer-events: none; }
+.mc-meaning { color: rgba(255,236,220,0.85); font-size: 11.5px; }
+.mc-sim { margin-top: 2px; font: 11px ui-monospace, Consolas, monospace; color: #f2a65a; }
+.mc-error { color: #ff9b85; }

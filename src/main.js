@@ -8,6 +8,7 @@ import { createDust } from './dust.js';
 import { createRover } from './rover.js';
 import { createTracks } from './tracks.js';
 import { heightAt } from './terrain.js';
+import { createMissionControl } from './mission/panel.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
@@ -73,6 +74,7 @@ const dust = createDust(camera);
 scene.add(dust);
 
 // Rover: se carga en segundo plano; el paisaje ya se ve mientras tanto
+const mission = createMissionControl();
 const tracks = createTracks();
 scene.add(tracks);
 window.tracks = tracks;
@@ -82,6 +84,7 @@ createRover({ colliders: rocks.userData.colliders }).then((r) => {
   scene.add(rover);
   prevRover.copy(rover.position);
   window.rover = rover; // para explorar desde la consola
+  mission.setRover(rover);
 });
 
 // Cámara que sigue: se desplaza lo mismo que el rover, pero puedes seguir orbitando con el ratón
