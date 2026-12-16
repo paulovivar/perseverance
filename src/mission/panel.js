@@ -1,12 +1,13 @@
 import './panel.css';
 import * as THREE from 'three';
-import { MISSION_OBJECTS, TelemetryAPI, traverseProvider, lightTimeProvider, formatValue, formatShort } from './telemetry.js';
+import { MISSION_OBJECTS, TelemetryAPI, metadataProvider, traverseProvider, lightTimeProvider, formatShort, keyOf } from './telemetry.js';
 import { createChart } from './chart.js';
 import { solAt, earthMarsDistanceAU } from './lightTime.js';
 
 // Panel de control de misión: una tarjeta por objeto de telemetría.
 export function createMissionControl() {
   const telemetry = new TelemetryAPI();
+  telemetry.addProvider(metadataProvider());
   telemetry.addProvider(traverseProvider());
   telemetry.addProvider(lightTimeProvider());
 
@@ -23,34 +24,44 @@ export function createMissionControl() {
   let rover = null;
 
   for (const obj of MISSION_OBJECTS) {
+    const key = keyOf(obj);
+    // Como el Plot de Open MCT: la unidad y el formato salen de los metadatos (hint range)
+    const range = telemetry.getMetadata(obj).valuesForHints('range')[0];
+    const formatter = telemetry.getValueFormatter(range);
+    const live = telemetry.canSubscribe(obj);
     const card = document.createElement('section');
     card.className = 'mc-card';
-    card.dataset.key = obj.key;
+    card.dataset.key = key;
     card.innerHTML = `
-      <div class="mc-row"><span class="mc-name">${obj.name}</span>${obj.live ? '<span class="mc-live">EN VIVO</span>' : ''}</div>
+      <div class="mc-row"><span class="mc-name">${obj.name}</span>${live ? '<span class="mc-live">EN VIVO</span>' : ''}</div>
       <div class="mc-value">…</div>
       <div class="mc-provider">Proveedor: ${telemetry.providerName(obj)}</div>
       <div class="mc-chart"><canvas aria-label="${obj.name} durante toda la misión"></canvas></div>
       <div class="mc-meaning">Cargando datos…</div>
       <div class="mc-sim"></div>`;
     root.append(card);
-    const chart = createChart(card.querySelector('canvas'), { format: (v) => formatShort(obj, v) });
-    cards[obj.key] = { card, chart, history: [] };
+    const chart = createChart(card.querySelector('canvas'), { format: (v) => formatShort(range, v) });
+    cards[key] = { card, chart, history: [] };
 
-    const show = (value) => {
-      const c = cards[obj.key];
-      const units = obj.format === 'duration' ? 's' : obj.units;
-      c.card.querySelector('.mc-value').innerHTML = `${formatValue(obj, value)}<span class="mc-units">${units}</span>`;
+    const show = (datum) => {
+      const c = cards[key];
+      const valueEl = c.card.querySelector('.mc-value');
+      valueEl.textContent = formatter.format(datum);
+      const unitEl = document.createElement('span');
+      unitEl.className = 'mc-units';
+      unitEl.textContent = range.unit;
+      valueEl.append(unitEl);
+      const value = formatter.parse(datum);
       c.card.querySelector('.mc-meaning').textContent = obj.meaning(value, c.history);
-      state.values[obj.key] = value;
-      state.ready = MISSION_OBJECTS.every((o) => Number.isFinite(state.values[o.key]));
+      state.values[key] = value;
+      state.ready = MISSION_OBJECTS.every((o) => Number.isFinite(state.values[keyOf(o)]));
     };
 
     telemetry.request(obj).then((history) => {
-      cards[obj.key].history = history;
+      cards[key].history = history;
       chart.setData(history);
-      show(history.at(-1).value);
-      if (obj.live) telemetry.subscribe(obj, (p) => { chart.append(p); show(p.value); });
+      show(history.at(-1));
+      if (live) telemetry.subscribe(obj, (d) => { chart.append(d); show(d); });
     }).catch((err) => {
       card.querySelector('.mc-value').innerHTML = '<span class="mc-error">Sin datos</span>';
       card.querySelector('.mc-meaning').textContent = `No se pudo leer el proveedor (${err.message}).`;

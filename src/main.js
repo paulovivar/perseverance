@@ -9,6 +9,8 @@ import { createRover } from './rover.js';
 import { createTracks } from './tracks.js';
 import { heightAt } from './terrain.js';
 import { createMissionControl } from './mission/panel.js';
+import { createHotspots } from './photos/hotspots.js';
+import { createPhotoViewer } from './photos/viewer.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
@@ -24,7 +26,7 @@ const HORIZON = new THREE.Color(0xd49a68); // caramelo polvoriento
 scene.fog = new THREE.FogExp2(HORIZON, 0.0075);
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 3000);
-camera.position.set(3.5, 2.6, 8); // detrás del rover, mirando al atardecer
+camera.position.set(2.8, 2.3, 6); // detrás del rover, mirando al atardecer (cerca: se ven los puntos de las cámaras)
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.4, -5);
@@ -79,12 +81,17 @@ const tracks = createTracks();
 scene.add(tracks);
 window.tracks = tracks;
 let rover = null;
+const viewer = createPhotoViewer();
+let spots = null;
 createRover({ colliders: rocks.userData.colliders }).then((r) => {
   rover = r;
   scene.add(rover);
   prevRover.copy(rover.position);
   window.rover = rover; // para explorar desde la consola
   mission.setRover(rover);
+  // Puntos brillantes sobre las cámaras: clic = foto real de esa cámara
+  spots = createHotspots({ rover, camera, canvas: renderer.domElement, onPick: (cam) => viewer.open(cam) });
+  scene.add(spots);
 });
 
 // Cámara que sigue: se desplaza lo mismo que el rover, pero puedes seguir orbitando con el ratón
@@ -107,10 +114,12 @@ const timer = new THREE.Timer();
 let frames = 0;
 renderer.setAnimationLoop((now) => {
   timer.update(now);
+  if (viewer.isOpen()) return; // foto abierta: el juego se pausa (la escena queda tapada)
   const dt = Math.min(timer.getDelta(), 0.1);
   const t = timer.getElapsed();
   if (rover) {
     rover.userData.update(dt);
+    spots?.userData.update(t);
     tracks.userData.update(rover);
     follow();
   }

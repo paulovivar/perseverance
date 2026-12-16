@@ -4,7 +4,7 @@ const ACCENT = '#f2a65a';
 const INK_SOFT = 'rgba(255, 236, 220, 0.55)';
 const GRID = 'rgba(255, 236, 220, 0.12)';
 
-export function createChart(canvas, { format, xLabel = (x) => `Sol ${Math.round(x)}` }) {
+export function createChart(canvas, { format, xLabel = (x) => `Sol ${Math.floor(x)}` }) {
   const ctx = canvas.getContext('2d');
   const tip = document.createElement('div');
   tip.className = 'mc-tip';

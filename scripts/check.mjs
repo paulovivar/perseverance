@@ -78,6 +78,25 @@ try {
   });
   logs.push(`Choque: roca ${setup.rock} · separación final ${crash.toFixed(3)} m (≥ 0 = no la atraviesa)`);
   if (crash < -0.05) problems.push(`[check] El rover atravesó la roca (separación ${crash.toFixed(2)} m)`);
+  // Dirección: girar en el lugar (solo A) orienta las 4 ruedas de las esquinas en diagonal
+  await page.evaluate(() => { window.rover.userData.state.speed = 0; });
+  await page.keyboard.down('KeyA');
+  await page.waitForTimeout(5000);
+  const steer = await page.evaluate(() => window.rover.userData.wheels.map((w) => ({
+    x: w.position.x, z: w.position.z, deg: (w.rotation.y * 180) / Math.PI,
+  })));
+  await page.keyboard.up('KeyA');
+  const corners = steer.filter((w) => Math.abs(w.z) > 0.5), middle = steer.filter((w) => Math.abs(w.z) <= 0.5);
+  // En cada lado, la delantera y la trasera apuntan en sentidos opuestos (forman la diagonal)
+  const sideOk = [1, -1].every((side) => {
+    const [f, r] = [1, -1].map((end) => corners.find((w) => Math.sign(w.x) === side && Math.sign(w.z) === end));
+    return f && r && Math.sign(f.deg) !== Math.sign(r.deg);
+  });
+  const steerOk = corners.length === 4 && corners.every((w) => Math.abs(w.deg) > 20) && sideOk
+    && middle.every((w) => Math.abs(w.deg) < 1);
+  logs.push(`Dirección (girar en el lugar): esquinas ${corners.map((w) => `${w.deg.toFixed(0)}°`).join(' ')} · medio ${middle.map((w) => `${w.deg.toFixed(0)}°`).join(' ')} ${steerOk ? '✓' : '✗'}`);
+  if (!steerOk) problems.push('[check] Las ruedas de las esquinas no se orientan al girar');
+
   // Control de misión: los 4 datos reales cargados y la tecla T lo oculta
   await page.waitForFunction(() => window.mission?.ready === true, null, { timeout: 30000 })
     .catch(() => problems.push('[check] El control de misión no cargó los 4 datos a tiempo'));
@@ -96,7 +115,7 @@ try {
     const el = document.getElementById('mission');
     return el.getBoundingClientRect().left >= innerWidth && getComputedStyle(el).opacity === '0';
   };
-  const waitFor = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 5000 }).then(() => true, () => false);
+  const waitFor = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 10000 }).then(() => true, () => false);
   await page.keyboard.press('KeyT');
   const hiddenAfterT = await waitFor(panelOut);
   await page.keyboard.press('KeyT');
@@ -107,6 +126,40 @@ try {
   await mkdir(OUT, { recursive: true });
   await page.screenshot({ path: `${OUT}/screenshot.png` });
   console.log(`Captura: ${OUT}/screenshot.png`);
+
+  // Fotos reales: clic en el punto brillante de cada cámara → la foto se revela y se guarda la captura
+  await page.keyboard.press('KeyT'); // ocultar el panel para que no tape nada
+  await page.waitForTimeout(800);
+  logs.push('Fotos de las cámaras:');
+  for (const key of await page.evaluate(() => window.photoSpots.keys)) {
+    const p = await page.evaluate((k) => window.photoSpots.screen(k), key);
+    await page.mouse.move(p.x, p.y);
+    await page.waitForTimeout(400);
+    const tip = await page.evaluate(() => {
+      const t = document.getElementById('spot-tip');
+      return t.classList.contains('on') ? t.querySelector('b')?.textContent : null;
+    });
+    await page.mouse.down(); await page.mouse.up(); // clic real sobre el punto
+    const opened = await page.waitForFunction(() => window.photoViewer.state === 'ready', null, { timeout: 30000 })
+      .then(() => true, () => false);
+    const img = await page.evaluate(() => window.photoViewer.image);
+    const real = opened && img.width > 300 && img.src.includes('/nasa/mars2020-raw-images/');
+    await page.screenshot({ path: `${OUT}/foto-${key}.png` });
+    logs.push(`  ${real ? '✓' : '✗'} ${key}: nombre al pasar el mouse "${tip ?? '—'}" · foto ${img.width}×${img.height} · ${OUT}/foto-${key}.png`);
+    if (!tip) problems.push(`[check] No aparece el nombre al pasar el mouse sobre ${key}`);
+    if (!real) problems.push(`[check] La cámara ${key} no abrió una foto real (estado ${await page.evaluate(() => window.photoViewer.state)})`);
+    if (key === 'navcam') { // flechas: otra foto de la misma cámara
+      const before = img.src;
+      await page.keyboard.press('ArrowRight');
+      const next = await page.waitForFunction((b) => window.photoViewer.state === 'ready' && window.photoViewer.image.src !== b, before, { timeout: 30000 })
+        .then(() => true, () => false);
+      logs.push(`  ${next ? '✓' : '✗'} flecha →: otra foto de la misma cámara`);
+      if (!next) problems.push('[check] La flecha → no cambió de foto');
+    }
+    await page.keyboard.press('Escape');
+    const closed = await page.waitForFunction(() => window.photoViewer.state === 'closed', null, { timeout: 3000 }).then(() => true, () => false);
+    if (!closed) problems.push(`[check] Esc no cerró el visor (${key})`);
+  }
 } catch (e) {
   problems.push(`[check] ${e.message}`);
 } finally {

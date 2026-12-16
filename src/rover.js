@@ -70,6 +70,8 @@ function splitWheels(root) {
     const wheel = new THREE.Group();
     wheel.name = `wheel_${wheels.length}`;
     wheel.position.copy(center);
+    // 'YXZ': primero rueda sobre su eje (X) y luego ese eje se orienta (Y) para doblar
+    wheel.rotation.order = 'YXZ';
     for (const [g, mat] of geos) {
       g.translate(-center.x, -center.y, -center.z);
       const m = new THREE.Mesh(g, mat);
@@ -194,10 +196,26 @@ export async function createRover({ colliders = [] } = {}) {
       if (collide()) state.speed *= -0.25; // choque: rebote suave
       state.odometer += Math.abs(state.speed * dt);
       placeOnTerrain(Math.min(1, dt * 8));
-      // Ruedas: avance + diferencial al girar
+      // Ruedas. Cada rueda se mueve con la velocidad de su punto del rover:
+      //   v = avance + giro × posición = (ω·z, 0, velocidad − ω·x)   (en ejes del rover, +Z adelante)
+      // Las 4 de las esquinas se ORIENTAN según v (como el Perseverance real; las 2 del medio son fijas)
+      // y todas RUEDAN según la parte de v que va en su dirección.
       state.wheelAngle += (state.speed * dt) / wheelRadius;
-      const turn = (steer * TURN_RATE * track * dt) / wheelRadius;
-      wheels.forEach((w, i) => { w.rotation.x += (state.speed * dt) / wheelRadius + (i % 2 ? turn : -turn); });
+      const omega = steer * TURN_RATE;
+      for (const w of wheels) {
+        const x = w.position.x * scale, z = w.position.z * scale;
+        const vx = omega * z, vz = state.speed - omega * x;
+        const corner = Math.abs(z) > 0.5;
+        if (corner && Math.hypot(vx, vz) > 0.05) {
+          // atan (no atan2): ángulo entre −90° y 90°; para ir "al revés" la rueda rueda hacia atrás
+          const target = Math.atan(vx / vz);
+          w.rotation.y += (target - w.rotation.y) * Math.min(1, dt * 6); // los motores de dirección no son instantáneos
+        } else if (corner && throttle === 0 && steer === 0) {
+          w.rotation.y += (0 - w.rotation.y) * Math.min(1, dt * 3);       // en reposo vuelven a quedar rectas
+        }
+        const roll = vx * Math.sin(w.rotation.y) + vz * Math.cos(w.rotation.y);
+        w.rotation.x += (roll * dt) / wheelRadius;
+      }
     },
   };
   return rover;
